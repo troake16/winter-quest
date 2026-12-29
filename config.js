@@ -22,6 +22,11 @@ export const CONFIG = {
   backupEveryDays: 7,
   kettlebellAtGymFrom: 4,
 
+  // Total XP needed for level 1, 2, 3...
+  levels: [0, 40, 100, 160, 210, 270, 330, 400],
+  // A stat bar is full at these points. They add up to a perfect season.
+  statGoals: { Strength: 120, Power: 120, Grip: 120, Stamina: 45, Focus: 63 },
+
   // Monday to Sunday. The last entry whose fromWeek has arrived is used.
   schedule: [
     { fromWeek: 1, days: ['A', 'walk', 'B', 'walk', 'C', null, null] },
@@ -72,6 +77,7 @@ export const CONFIG = {
   measures: [
     { id: 'clubhead', name: 'Clubhead speed', unit: 'mph' },
     { id: 'carry', name: 'Carry distance', unit: 'yd' },
+    { id: 'approachSg', name: 'Approach Strokes Gained', unit: 'SG', signed: true, note: 'From the TrackMan Performance Center. Can be negative. Use the same distances and benchmark each time.' },
     { id: 'waist', name: 'Waist', unit: 'in' },
     { id: 'pushups', name: 'Push-ups', unit: 'reps' },
     { id: 'walk20', name: '20-minute walk distance', unit: 'mi' },

@@ -1,6 +1,6 @@
 import { CONFIG as C } from './config.js';
 import * as L from './logic.js';
-import { art, scene } from './art.js';
+import { art, hero, scene } from './art.js';
 
 const KEY = 'winter-quest';
 const PRACTICE_DAY = C.season.start;
@@ -177,7 +177,7 @@ function moreTab() {
   const m = state.measures[0] || {};
   const last = state.lastBackup ? `Last backup: ${fmt(L.localDay(new Date(state.lastBackup)))}.` : 'No backup yet.';
   return `<h2>Week 0 measurements</h2><p>Your starting point for the boss fight. Fill in what you have and come back for the rest.</p>
-    <form data-form="measure" style="margin-top:10px">${C.measures.map((x) => `<div class="field"><label for="m-${x.id}">${x.name}</label><span><input type="text" inputmode="decimal" id="m-${x.id}" name="${x.id}" value="${m[x.id] ?? ''}"> ${x.unit}</span></div>`).join('')}
+    <form data-form="measure" style="margin-top:10px">${C.measures.map((x) => `<div class="field"><label for="m-${x.id}">${x.name}${x.note ? `<small>${x.note}</small>` : ''}</label><span><input type="text" inputmode="${x.signed ? 'text' : 'decimal'}" autocomplete="off" id="m-${x.id}" name="${x.id}" value="${m[x.id] ?? ''}"> ${x.unit}</span></div>`).join('')}
     <p class="error" role="alert" id="measure-error"></p><button class="btn">Save measurements</button></form>
     <h2>Equipment</h2>
     <label class="switch"><input type="checkbox" data-change="kettlebell" ${state.kettlebell ? 'checked' : ''}> I have a kettlebell at home</label>
@@ -187,6 +187,20 @@ function moreTab() {
     ${btn('choose', '', 'Restore from a backup', 'btn second')}</div><input type="file" id="file" accept=".json,application/json" hidden>
     ${ui.restore ? `<div class="note inn" role="alert"><strong>Replace everything on this phone?</strong>The backup has ${ui.restore.logs.length} completed quests and ${L.totalXp(ui.restore.logs)} XP. This phone has ${state.logs.length} and ${L.totalXp(state.logs)} XP.
       <div class="btns">${btn('restore', '', 'Replace', 'btn small')}${btn('cancel', '', 'Cancel', 'btn second small')}</div></div>` : ''}`;
+}
+
+function heroTab() {
+  const xp = L.totalXp(logs());
+  const lv = L.levelOf(xp);
+  const pts = L.statPoints(logs());
+  const resting = L.atInn(logs(), today());
+  const bar = (share) => `<div class="bar" aria-hidden="true"><i style="width:${Math.min(100, share * 100)}%"></i></div>`;
+  return `<section class="portrait"><div class="${ui.cheer ? 'cheer' : resting ? '' : 'idle'}">${hero(160, { resting })}</div></section>
+    ${ui.levelled ? `<div style="margin-top:14px">${btn('tab', 'today', "Back to today's quest", 'btn second')}</div>` : ''}<h2>Level ${lv.level}</h2>${bar(lv.share)}
+    <p>${lv.next === null ? `${xp} XP. Top level reached.` : `${lv.toGo} XP to level ${lv.level + 1}`}${resting ? '. Resting at the inn for now.' : ''}</p>
+    <h2>Stats</h2><ul class="stats">${Object.entries(C.statGoals).map(([s, goal]) => `<li><div><strong>${s}</strong><span>${pts[s]} of ${goal}</span></div>${bar(pts[s] / goal)}
+      <small>${Object.values(C.quests).filter((q) => q.stat === s).map((q) => q.name).join(', ')}</small></li>`).join('')}</ul>
+    <h2>Levels</h2><ul class="week">${C.levels.map((n, i) => `<li><span class="q">Level ${i + 1}</span><span class="st ${xp >= n ? 'ok' : ''}">${xp >= n ? 'Reached' : `${n} XP`}</span></li>`).join('')}</ul>`;
 }
 
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -202,7 +216,7 @@ function render() {
   const act = L.actOf(week);
   const wait = L.num(C.season.start) - L.num(L.localDay());
   $('#app').innerHTML = `<header class="top"><div class="row"><div><h1>Week ${week}</h1><p>Act ${act.number}: ${act.name}</p><p>${fmt(day, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
-      <div class="xp"><b>${L.totalXp(logs())}</b><span>${practising() ? 'practice XP' : 'XP'}</span></div></div>${scene(phase === 'on' && L.atInn(logs(), day))}</header>
+      <div class="xp"><b>${L.totalXp(logs())}</b><span>${practising() ? 'practice XP' : 'XP'}</span><span class="lv">Level ${L.levelOf(L.totalXp(logs())).level}</span></div></div>${scene(phase === 'on' && L.atInn(logs(), day))}</header>
     <main>
     ${ui.update ? `<div class="note"><strong>An update is ready.</strong>Your progress stays.<br>${btn('update', '', 'Refresh now', 'btn second small')}</div>` : ''}
     ${isPhone && !standalone() ? '<div class="note inn"><strong>Add this to your Home Screen first.</strong>Tap Share, then Add to Home Screen, and log from that icon. Anything logged in the browser may not carry over.</div>' : ''}
@@ -210,8 +224,8 @@ function render() {
       <div class="days">${btn('day', '-1', '◀', '', `aria-label="Previous day" ${day <= C.season.start ? 'disabled' : ''}`)}<strong>${fmt(day)}</strong>${btn('day', '1', '▶', '', `aria-label="Next day" ${day >= L.seasonEnd ? 'disabled' : ''}`)}</div></div>` : ''}
     ${backupDue() && ui.tab !== 'more' ? `<div class="note"><strong>Time for a backup.</strong>Your log lives only on this phone.<br>${btn('backup', '', 'Save a backup', 'btn second small')}</div>` : ''}
     ${ui.tab === 'today' && !Object.keys(state.measures[0] || {}).length && week <= 1 ? `<div class="note"><strong>Record your week 0 measurements.</strong>Do it before your first quest so you can see the change later.<br>${btn('tab', 'more', 'Open the form', 'btn second small')}</div>` : ''}
-    ${{ today: todayTab, week: weekTab, more: moreTab }[ui.tab]()}</main>
-    <nav aria-label="Main"><div>${[['today', 'Today'], ['week', 'Week'], ['more', 'More']].map(([k, n]) => btn('tab', k, n, 'tab', ui.tab === k ? 'aria-current="page"' : '')).join('')}</div></nav>`;
+    ${{ today: todayTab, week: weekTab, hero: heroTab, more: moreTab }[ui.tab]()}</main>
+    <nav aria-label="Main"><div>${[['today', 'Today'], ['week', 'Week'], ['hero', 'Hero'], ['more', 'More']].map(([k, n]) => btn('tab', k, n, 'tab', ui.tab === k ? 'aria-current="page"' : '')).join('')}</div></nav>`;
   if (active) [...document.querySelectorAll('[data-act]')].find((b) => b.dataset.act === active[0] && b.dataset.arg === active[1])?.focus({ preventScroll: true });
 }
 
@@ -235,13 +249,13 @@ async function backup() {
   render();
 }
 
-const readNum = (v, whole) => {
-  const n = Number(v.trim().replace(',', '.'));
-  return v.trim() && Number.isFinite(n) && n >= 0 && n < 10000 && (!whole || Number.isInteger(n)) ? n : null;
+const readNum = (v, whole, signed) => {
+  const n = Number(v.trim().replace(',', '.').replace(/^[−–]/, '-'));
+  return v.trim() && Number.isFinite(n) && (signed || n >= 0) && Math.abs(n) < 10000 && (!whole || Number.isInteger(n)) ? n : null;
 };
 
 const actions = {
-  tab(k) { ui.tab = k; ui.edit = ui.pick = null; ui.error = ''; render(); scrollTo(0, 0); },
+  tab(k) { ui.tab = k; ui.edit = ui.pick = null; ui.levelled = false; ui.error = ''; render(); scrollTo(0, 0); },
   day(n) { ui.practiceDay = L.addDays(ui.practiceDay, +n); ui.open.clear(); ui.pick = ui.edit = null; render(); },
   done: (q) => complete(q, false),
   short: (q) => complete(q, true),
@@ -278,10 +292,17 @@ function complete(q, short) {
   if (next === logs()) return render();
   if (setLogs(next)) {
     const got = L.totalXp(next) - before;
-    toast(got ? `${C.quests[q].name} done. +${got} XP` : `${C.quests[q].name} done`);
+    const level = L.levelOf(before + got).level;
+    if (level > L.levelOf(before).level) {
+      toast(`+${got} XP. Level up! You are now level ${level}.`);
+      ui.cheer = ui.levelled = true;
+      ui.tab = 'hero';
+      setTimeout(() => { ui.cheer = false; if (ui.tab === 'hero') render(); }, 1600);
+    } else toast(got ? `${C.quests[q].name} done. +${got} XP` : `${C.quests[q].name} done`);
     ui.open.delete(q);
   }
   render();
+  if (ui.cheer) scrollTo(0, 0);
 }
 
 document.addEventListener('click', (e) => {
@@ -314,7 +335,7 @@ document.addEventListener('submit', (e) => {
     for (const x of C.measures) {
       const v = data.get(x.id);
       if (!v.trim()) continue;
-      const n = readNum(v);
+      const n = readNum(v, false, x.signed);
       if (n === null) { $('#measure-error').textContent = `${x.name} needs to be a number.`; $(`#m-${x.id}`).focus(); return; }
       m[x.id] = n;
     }

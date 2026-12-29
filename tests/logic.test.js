@@ -127,3 +127,20 @@ test('backups round-trip and junk is dropped', () => {
   assert.deepEqual(bad.edits, []);
   assert.deepEqual(bad.measures, { 0: {} });
 });
+test('levels follow the spec thresholds', () => {
+  const at = (n) => L.levelOf(n).level;
+  assert.deepEqual([0, 39, 40, 99, 100, 160, 210, 270, 330, 399, 400, 468].map(at), [1, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 8]);
+  assert.equal(L.levelOf(30).toGo, 10);
+  assert.equal(L.levelOf(468).next, null);
+});
+test('stats add up to total XP, and unpaid side quests add nothing', () => {
+  let s = log(log([], 'A', '2027-01-04'), 'B', '2027-01-06', true);
+  for (const d of ['04', '05', '06', '07']) s = log(s, 'meditation', `2027-01-${d}`);
+  assert.deepEqual(L.statPoints(s), { Strength: 10, Power: 5, Grip: 0, Stamina: 0, Focus: 9 });
+  assert.equal(Object.values(C.statGoals).reduce((a, b) => a + b), 468);
+  for (const q of Object.values(C.quests)) assert.ok(q.stat in C.statGoals);
+});
+test('Strokes Gained may be negative, other measurements may not', () => {
+  const r = L.cleanState({ ...L.emptyState(), measures: { 0: { approachSg: -0.35, waist: -3, carry: '5' } } });
+  assert.deepEqual(r.measures, { 0: { approachSg: -0.35 } });
+});

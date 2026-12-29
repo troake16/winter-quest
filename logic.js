@@ -38,6 +38,18 @@ export function xpByLog(logs) {
   return out;
 }
 export const totalXp = (logs) => [...xpByLog(logs).values()].reduce((a, b) => a + b, 0);
+export function levelOf(xp) {
+  const i = C.levels.findLastIndex((n) => xp >= n);
+  const next = C.levels[i + 1] ?? null;
+  return { level: i + 1, next, toGo: next === null ? 0 : next - xp, share: next === null ? 1 : (xp - C.levels[i]) / (next - C.levels[i]) };
+}
+// Each quest's XP also feeds its stat, so the five stats always add up to total XP.
+export function statPoints(logs) {
+  const out = Object.fromEntries(Object.keys(C.statGoals).map((s) => [s, 0]));
+  const xp = xpByLog(logs);
+  for (const l of logs) out[C.quests[l.quest].stat] += xp.get(l.id);
+  return out;
+}
 export const sideCount = (logs, w) => weekLogs(logs, w).filter((l) => !isMain(l.quest)).length;
 
 // The log that currently marks this quest done: this week for mains and weekly quests, today for the rest.
@@ -143,7 +155,7 @@ export function cleanState(raw) {
   for (const w of [0, 6, 12]) {
     const m = raw.measures?.[w];
     if (!m || typeof m !== 'object') continue;
-    s.measures[w] = Object.fromEntries(C.measures.filter((x) => okNum(m[x.id])).map((x) => [x.id, m[x.id]]));
+    s.measures[w] = Object.fromEntries(C.measures.filter((x) => okNum(x.signed ? Math.abs(m[x.id]) : m[x.id]) && typeof m[x.id] === 'number').map((x) => [x.id, m[x.id]]));
   }
   s.kettlebell = raw.kettlebell === true;
   s.lastBackup = okNum(raw.lastBackup) ? raw.lastBackup : 0;
