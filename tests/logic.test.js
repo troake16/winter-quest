@@ -68,29 +68,29 @@ test('inn: rests after a miss, wakes on catch-up, no XP lost', () => {
   assert.equal(L.nextMain([], '2027-03-28').quest, 'A'); // last Sunday: catch-up still offered
 });
 test('ratings move reps then weight, both ways, and undo reverses them', () => {
-  const g = ex('goblet-squat');
+  const g = ex('leg-press');
   let s = [];
   const go = (w, f) => { s = rate(log(s, 'A', L.addDays(C.season.start, (w - 1) * 7)), g.id, f); return L.target(g, s, []); };
-  assert.deepEqual(go(1, 'easy'), { weight: 25, reps: 10 });
-  assert.deepEqual(go(2, 'easy'), { weight: 25, reps: 12 });
-  assert.deepEqual(go(3, 'easy'), { weight: 30, reps: 8 });
-  assert.deepEqual(go(4, 'right'), { weight: 30, reps: 8 });
-  assert.deepEqual(go(5, 'hard'), { weight: 25, reps: 8 });
-  assert.deepEqual(L.target(g, s.slice(0, -1), []), { weight: 30, reps: 8 });
+  assert.deepEqual(go(1, 'easy'), { weight: 90, reps: 10 });
+  assert.deepEqual(go(2, 'easy'), { weight: 90, reps: 12 });
+  assert.deepEqual(go(3, 'easy'), { weight: 100, reps: 8 });
+  assert.deepEqual(go(4, 'right'), { weight: 100, reps: 8 });
+  assert.deepEqual(go(5, 'hard'), { weight: 90, reps: 8 });
+  assert.deepEqual(L.target(g, s.slice(0, -1), []), { weight: 100, reps: 8 });
   const xp = L.totalXp(s);
   assert.equal(xp, L.totalXp(s.map((l) => ({ ...l, feel: {} }))));
 });
 test('your own weight wins, and ratings continue from it', () => {
-  const g = ex('goblet-squat');
+  const g = ex('leg-press');
   const edits = [{ ex: g.id, weight: 40, reps: 12, at: clock++ }];
   const s = rate(log([], 'A', '2027-01-04'), g.id, 'easy');
-  assert.deepEqual(L.target(g, s, edits), { weight: 45, reps: 8 });
+  assert.deepEqual(L.target(g, s, edits), { weight: 50, reps: 8 });
   assert.equal(L.isGuess(g, [], []), true);
   assert.equal(L.isGuess(g, [], edits), false);
 });
 test('limits: weight never reaches zero, bodyweight stops at the top, week 8 does not raise', () => {
-  const g = ex('goblet-squat');
-  assert.deepEqual(L.step(g, { weight: 5, reps: 8 }, 'hard'), { weight: 5, reps: 8 });
+  const g = ex('leg-press');
+  assert.deepEqual(L.step(g, { weight: 10, reps: 8 }, 'hard'), { weight: 10, reps: 8 });
   assert.deepEqual(L.step(g, { weight: 3, reps: 8 }, 'hard'), { weight: 3, reps: 8 });
   assert.equal(L.step(ex('plank'), { weight: 0, reps: 60 }, 'easy').reps, 60);
   const s = rate(log([], 'A', '2027-02-23'), g.id, 'easy');
@@ -100,12 +100,13 @@ test('B works without a kettlebell until it moves to the gym', () => {
   const ids = (w, o) => L.exercisesFor('B', w, o).map((e) => e.id);
   assert.ok(!ids(1).some((i) => i.startsWith('kb')));
   assert.ok(ids(1, { kettlebell: true }).includes('kb-swing'));
-  assert.ok(ids(4).includes('kb-swing') && !ids(4).includes('speed-swings') && !ids(4).includes('fast-squat'));
+  assert.ok(ids(4).includes('kb-swing') && !ids(4).includes('speed-swings') && !ids(4).includes('fast-squat') && !ids(4).includes('kb-press'));
+  assert.ok(ids(1).includes('target-practice') && ids(4).includes('shoulder-press'));
   for (const q of L.mains) for (const w of [1, 4]) assert.ok(L.exercisesFor(q, w, { short: true }).length >= 2);
   assert.equal(new Set(L.allExercises.map((e) => e.id)).size, L.allExercises.length);
 });
 test('backups round-trip and junk is dropped', () => {
-  const s = { ...L.emptyState(), logs: rate(log([], 'A', '2027-01-04'), 'goblet-squat', 'easy'), kettlebell: true, measures: { 0: { waist: 34.5 } } };
+  const s = { ...L.emptyState(), logs: rate(log([], 'A', '2027-01-04'), 'leg-press', 'easy'), kettlebell: true, measures: { 0: { waist: 34.5 } } };
   assert.deepEqual(L.cleanState(JSON.parse(JSON.stringify(s))), s);
   assert.equal(L.cleanState({ hello: 1 }), null);
   assert.equal(L.cleanState(null), null);

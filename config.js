@@ -29,7 +29,7 @@ export const CONFIG = {
   ],
 
   quests: {
-    A: { name: 'Strength', kind: 'main', xp: 10, stat: 'Strength', icon: 'sword', about: 'Full-body lifting at the gym. Rest about 90 seconds between sets.' },
+    A: { name: 'Strength', kind: 'main', xp: 10, stat: 'Strength', icon: 'sword', about: 'Full-body machine lifting at the gym, no spotter needed. Rest about 90 seconds between sets.' },
     B: { name: 'Power', kind: 'main', xp: 10, stat: 'Power', icon: 'bolt', about: 'Move fast, rest fully. Stop a set when you slow down.' },
     C: { name: 'Climb', kind: 'main', xp: 10, stat: 'Grip', icon: 'peak', about: 'Easy climbing, then grip work. Rest as long as you like.' },
     walk: { name: 'Treadmill walk', kind: 'side', xp: 3, stat: 'Stamina', icon: 'boot', about: '20 minutes at a pace where you can still talk.' },
@@ -40,10 +40,10 @@ export const CONFIG = {
   // short: true means it is part of the 10-minute version.
   exercises: {
     A: [
-      { id: 'goblet-squat', name: 'Goblet squat', sets: 3, reps: [8, 12], weight: 25, weightStep: 5, short: true, how: 'Hold one dumbbell at your chest and sit down between your knees.' },
-      { id: 'db-bench', name: 'Dumbbell bench press', sets: 3, reps: [8, 12], weight: 20, weightStep: 5, each: 'each hand', short: true, how: 'Lower to chest level, then press up.' },
-      { id: 'cable-row', name: 'Seated cable row', sets: 3, reps: [8, 12], weight: 50, weightStep: 10, short: true, how: 'Sit tall and pull the handle to your ribs.' },
-      { id: 'db-rdl', name: 'Dumbbell Romanian deadlift', sets: 3, reps: [8, 12], weight: 20, weightStep: 5, each: 'each hand', how: 'Soft knees, push your hips back, keep your back flat.' },
+      { id: 'leg-press', name: 'Leg press', sets: 3, reps: [8, 12], weight: 90, weightStep: 10, short: true, how: 'Feet flat and shoulder-width. Lower only as far as your hips stay on the pad.' },
+      { id: 'chest-press', name: 'Machine chest press', sets: 3, reps: [8, 12], weight: 40, weightStep: 10, short: true, how: 'Set the seat so the handles sit at mid-chest.' },
+      { id: 'seated-row', name: 'Seated row machine', sets: 3, reps: [8, 12], weight: 50, weightStep: 10, short: true, how: 'Sit tall and pull the handles to your ribs.' },
+      { id: 'leg-curl', name: 'Seated leg curl', sets: 3, reps: [8, 12], weight: 40, weightStep: 10, how: 'Line your knees up with the pivot. Return slowly.' },
       { id: 'lat-pulldown', name: 'Lat pulldown', sets: 3, reps: [8, 12], weight: 60, weightStep: 10, how: 'Pull the bar to your upper chest without leaning far back.' },
       { id: 'plank', name: 'Plank', sets: 3, reps: [20, 60], repStep: 5, unit: 'sec', top: 'At the top of the range. Hold here.', how: 'Elbows under shoulders, body in one line.' },
     ],
@@ -52,9 +52,12 @@ export const CONFIG = {
       { id: 'fast-pushup', kettlebell: false, name: 'Fast incline push-up', sets: 3, reps: [6, 12], short: true, top: 'Top of the range. Try a lower surface.', how: 'Hands on a sturdy bench or counter. Lower slowly, push fast.' },
       { id: 'bridge', kettlebell: false, name: 'Single-leg glute bridge', sets: 3, reps: [6, 12], each: 'per side', top: 'At the top of the range. Hold here.', how: 'On your back, one foot down. Drive your hips up fast, lower slowly.' },
       { id: 'kb-swing', kettlebell: true, name: 'Kettlebell swing', sets: 4, reps: [8, 14], weight: 25, weightStep: 5, short: true, how: 'Snap your hips. Your arms only guide the bell. A dumbbell held by one end works too.' },
-      { id: 'kb-press', kettlebell: true, name: 'Half-kneeling kettlebell press', sets: 3, reps: [6, 10], weight: 15, weightStep: 5, each: 'per side', short: true, how: 'One knee down, ribs tucked, press straight up. A dumbbell works too.' },
+      { id: 'kb-press', kettlebell: true, toWeek: 3, name: 'Half-kneeling kettlebell press', sets: 3, reps: [6, 10], weight: 15, weightStep: 5, each: 'per side', short: true, how: 'One knee down, ribs tucked, press straight up.' },
       { id: 'kb-carry', kettlebell: true, name: 'Kettlebell suitcase carry', sets: 3, reps: [20, 40], repStep: 5, unit: 'sec', weight: 25, weightStep: 5, each: 'per side', how: 'Bell in one hand. Walk tall and do not lean.' },
-      { id: 'speed-swings', name: 'Golf sim speed swings', sets: 4, reps: [5, 5], fixed: true, toWeek: 3, how: 'Warm up with easy swings first. Then swing fast, with a minute between sets.' },
+      { id: 'sim-warmup', name: 'Golf sim: warm-up', sets: 1, reps: [10, 10], unit: 'min', fixed: true, toWeek: 3, how: 'Start of your hour. Half swings, building to full swings.' },
+      { id: 'speed-swings', name: 'Golf sim: speed swings', sets: 4, reps: [5, 5], fixed: true, toWeek: 3, how: 'About 15 minutes, while you are fresh. Swing fast, with 2 minutes between sets.' },
+      { id: 'target-practice', name: 'Golf sim: 50-150 yard targets', sets: 1, reps: [30, 30], unit: 'min', fixed: true, toWeek: 3, how: 'Five balls each at 50, 75, 100, 125 and 150 yards. Then change target every ball.' },
+      { id: 'shoulder-press', name: 'Machine shoulder press', sets: 3, reps: [8, 12], weight: 30, weightStep: 10, short: true, fromWeek: 4, how: 'Handles start at shoulder height. Press up fast, lower slowly.' },
       { id: 'cable-chop', name: 'Fast cable rotation', sets: 3, reps: [6, 10], weight: 20, weightStep: 5, each: 'per side', fromWeek: 4, how: 'Turn hips first, like a golf swing. Return slowly.' },
     ],
     C: [
