@@ -35,6 +35,7 @@ export const CONFIG = {
     walk: { name: 'Treadmill walk', kind: 'side', xp: 3, stat: 'Stamina', icon: 'boot', about: '20 minutes at a pace where you can still talk.' },
     meditation: { name: 'Meditation', kind: 'side', xp: 3, stat: 'Focus', icon: 'candle', about: '5 quiet minutes. Any day, once a day.' },
     topgolf: { name: 'TopGolf league', kind: 'side', xp: 3, stat: 'Focus', icon: 'flag', about: 'Monday league night.', fromWeek: 4, oncePerWeek: true },
+    sim: { name: 'Golf sim hour', kind: 'side', xp: 3, stat: 'Power', icon: 'flag', about: 'Optional, any day, once a week. 10 min warm-up, 15 min speed swings (4 sets of 5), 30 min random 50-150 yard targets.', fromWeek: 4, oncePerWeek: true, anyDay: true },
   },
 
   // short: true means it is part of the 10-minute version.
@@ -56,7 +57,7 @@ export const CONFIG = {
       { id: 'kb-carry', kettlebell: true, name: 'Kettlebell suitcase carry', sets: 3, reps: [20, 40], repStep: 5, unit: 'sec', weight: 25, weightStep: 5, each: 'per side', how: 'Bell in one hand. Walk tall and do not lean.' },
       { id: 'sim-warmup', name: 'Golf sim: warm-up', sets: 1, reps: [10, 10], unit: 'min', fixed: true, toWeek: 3, how: 'Start of your hour. Half swings, building to full swings.' },
       { id: 'speed-swings', name: 'Golf sim: speed swings', sets: 4, reps: [5, 5], fixed: true, toWeek: 3, how: 'About 15 minutes, while you are fresh. Swing fast, with 2 minutes between sets.' },
-      { id: 'target-practice', name: 'Golf sim: 50-150 yard targets', sets: 1, reps: [30, 30], unit: 'min', fixed: true, toWeek: 3, how: 'Five balls each at 50, 75, 100, 125 and 150 yards. Then change target every ball.' },
+      { id: 'target-practice', name: 'Golf sim: random targets', sets: 1, reps: [30, 30], unit: 'min', fixed: true, toWeek: 3, how: 'TrackMan Performance Center approach shots, 50-150 yards, a new target every shot. Go through your full routine each time.' },
       { id: 'shoulder-press', name: 'Machine shoulder press', sets: 3, reps: [8, 12], weight: 30, weightStep: 10, short: true, fromWeek: 4, how: 'Handles start at shoulder height. Press up fast, lower slowly.' },
       { id: 'cable-chop', name: 'Fast cable rotation', sets: 3, reps: [6, 10], weight: 20, weightStep: 5, each: 'per side', fromWeek: 4, how: 'Turn hips first, like a golf swing. Return slowly.' },
     ],

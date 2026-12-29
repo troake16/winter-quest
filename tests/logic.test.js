@@ -52,6 +52,18 @@ test('TopGolf opens in week 4; nothing logs outside the season', () => {
   assert.equal(L.canLog([], 'A', '2027-01-03'), false);
   assert.equal(L.canLog([], 'A', '2027-03-29'), false);
 });
+test('sim hour: optional from week 4, once a week, inside the side quest cap', () => {
+  assert.equal(L.canLog([], 'sim', '2027-01-22'), false);
+  let s = log([], 'sim', '2027-01-30');
+  assert.equal(L.totalXp(s), 3);
+  assert.equal(log(s, 'sim', '2027-01-31'), s);
+  assert.equal(L.canLog(s, 'sim', '2027-02-01'), true);
+  s = [];
+  for (const d of ['25', '26', '27']) s = log(s, 'meditation', `2027-01-${d}`);
+  assert.equal(L.totalXp(log(s, 'sim', '2027-01-28')), 9);
+  assert.equal(L.atInn([], '2027-01-26'), true);
+  assert.ok(!L.missedThisWeek([], '2027-01-31').includes('sim'));
+});
 test('inn: rests after a miss, wakes on catch-up, no XP lost', () => {
   assert.equal(L.atInn([], '2027-01-04'), false);
   assert.equal(L.atInn([], '2027-01-05'), true);

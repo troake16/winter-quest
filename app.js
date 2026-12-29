@@ -128,7 +128,7 @@ function todayTab() {
   const doneToday = logs().filter((l) => l.day === day && L.isMain(l.quest)).map((l) => l.quest);
   const todays = [...new Set([...(planned && L.isMain(planned) ? [planned] : []), ...doneToday])];
   const sides = Object.keys(C.quests).filter((q) => !L.isMain(q) && (C.quests[q].fromWeek || 1) <= week
-    && (!C.quests[q].oncePerWeek || q === planned || L.doneLog(logs(), q, day)));
+    && (!C.quests[q].oncePerWeek || C.quests[q].anyDay || q === planned || L.doneLog(logs(), q, day)));
   sides.sort((a, b) => (b === planned) - (a === planned));
   const count = L.sideCount(logs(), week);
   const catchup = missed.filter((q) => !todays.includes(q));
