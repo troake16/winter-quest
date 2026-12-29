@@ -24,6 +24,33 @@ export const CONFIG = {
 
   // Total XP needed for level 1, 2, 3...
   levels: [0, 40, 100, 160, 210, 270, 330, 400],
+  // What each level brings, in the same order as `levels`.
+  journey: [
+    { gear: 'Wool scarf', area: 'Campfire Valley' },
+    { gear: 'Leather gloves', area: 'Whispering Pines' },
+    { gear: 'Trail boots', area: 'Frozen Lake' },
+    { gear: 'Round shield', area: 'Crystal Cave' },
+    { gear: 'Shoulder guards', area: 'Cliff Pass' },
+    { gear: 'Breastplate', area: 'Old Fortress' },
+    { gear: 'Moon blade', area: 'Starfall Ridge' },
+    { gear: 'Summit crown', area: 'Dragon Peak' },
+  ],
+  // The hero changes when a stat reaches these shares of its goal.
+  growthAt: [0.15, 0.45, 0.8],
+  growth: {
+    Strength: ['Stronger arms', 'Broad shoulders', 'Mighty build'],
+    Power: ['Longer blade', 'Heavy blade', 'Great sword'],
+    Grip: ['Chalk bag', 'Climbing rope', 'Ice axe'],
+    Stamina: ['Short cape', 'Travel cloak', 'Gold-trimmed cloak'],
+    Focus: ['First sparks', 'Soft glow', 'Full aura'],
+  },
+  // Real loot. These are the starting rewards; edit them in the app and the change stays on the phone.
+  chests: [
+    { id: 'act1', name: 'Act 1 chest', xp: 100, reward: 'Massage' },
+    { id: 'act2', name: 'Act 2 chest', xp: 210, reward: 'Golf lesson or new gear' },
+    { id: 'finale', name: 'Finale chest', xp: 330, reward: 'Weekend trip' },
+  ],
+  bossWeeks: [0, 6, 12],
   // A stat bar is full at these points. They add up to a perfect season.
   statGoals: { Strength: 120, Power: 120, Grip: 120, Stamina: 45, Focus: 63 },
 
@@ -74,12 +101,13 @@ export const CONFIG = {
     ],
   },
 
+  // better: which direction counts as an improvement.
   measures: [
-    { id: 'clubhead', name: 'Clubhead speed', unit: 'mph' },
-    { id: 'carry', name: 'Carry distance', unit: 'yd' },
-    { id: 'approachSg', name: 'Approach Strokes Gained', unit: 'SG', signed: true, note: 'From the TrackMan Performance Center. Can be negative. Use the same distances and benchmark each time.' },
-    { id: 'waist', name: 'Waist', unit: 'in' },
-    { id: 'pushups', name: 'Push-ups', unit: 'reps' },
-    { id: 'walk20', name: '20-minute walk distance', unit: 'mi' },
+    { id: 'clubhead', name: 'Clubhead speed', unit: 'mph', better: 'up' },
+    { id: 'carry', name: 'Carry distance', unit: 'yd', better: 'up' },
+    { id: 'approachSg', name: 'Approach Strokes Gained', unit: 'SG', better: 'up', signed: true, note: 'From the TrackMan Performance Center. Can be negative. Use the same distances and benchmark each time.' },
+    { id: 'waist', name: 'Waist', unit: 'in', better: 'down' },
+    { id: 'pushups', name: 'Push-ups', unit: 'reps', better: 'up' },
+    { id: 'walk20', name: '20-minute walk distance', unit: 'mi', better: 'up' },
   ],
 };

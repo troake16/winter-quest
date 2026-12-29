@@ -1,6 +1,6 @@
 import { CONFIG as C } from './config.js';
 import * as L from './logic.js';
-import { art, hero, scene } from './art.js';
+import { areaSky, art, boss, chest, hero, scene } from './art.js';
 
 const KEY = 'winter-quest';
 const PRACTICE_DAY = C.season.start;
@@ -9,7 +9,7 @@ const fmt = (d, o = { weekday: 'short', month: 'short', day: 'numeric' }) => new
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 let state = load();
-const ui = { tab: 'today', practiceDay: PRACTICE_DAY, open: new Set(), edit: null, error: '', restore: null, update: null };
+const ui = { tab: 'today', practiceDay: PRACTICE_DAY, open: new Set(), edit: null, error: '', restore: null, update: null, news: null, round: null };
 let shownDay = L.localDay();
 
 function load() {
@@ -38,6 +38,11 @@ const practising = () => L.phase(L.localDay()) === 'before';
 const today = () => (practising() ? ui.practiceDay : L.localDay());
 const logKey = () => (practising() ? 'practice' : 'logs');
 const logs = () => state[logKey()];
+const measures = () => (practising() ? { ...state.practiceMeasures, 0: state.measures[0] } : state.measures);
+const reward = (c) => state.rewards[c.id] ?? c.reward;
+const esc = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const level = () => L.levelOf(L.totalXp(logs())).level;
+const hero_ = (unit, o = {}) => hero(unit, { grow: L.growthStages(logs()), level: level(), ...o });
 const setLogs = (l) => save({ ...state, [logKey()]: l });
 
 let toastTimer;
@@ -174,12 +179,8 @@ function seasonList() {
 }
 
 function moreTab() {
-  const m = state.measures[0] || {};
   const last = state.lastBackup ? `Last backup: ${fmt(L.localDay(new Date(state.lastBackup)))}.` : 'No backup yet.';
-  return `<h2>Week 0 measurements</h2><p>Your starting point for the boss fight. Fill in what you have and come back for the rest.</p>
-    <form data-form="measure" style="margin-top:10px">${C.measures.map((x) => `<div class="field"><label for="m-${x.id}">${x.name}${x.note ? `<small>${x.note}</small>` : ''}</label><span><input type="text" inputmode="${x.signed ? 'text' : 'decimal'}" autocomplete="off" id="m-${x.id}" name="${x.id}" value="${m[x.id] ?? ''}"> ${x.unit}</span></div>`).join('')}
-    <p class="error" role="alert" id="measure-error"></p><button class="btn">Save measurements</button></form>
-    <h2>Equipment</h2>
+  return `<h2>Equipment</h2>
     <label class="switch"><input type="checkbox" data-change="kettlebell" ${state.kettlebell ? 'checked' : ''}> I have a kettlebell at home</label>
     <p>Without one, B uses bodyweight exercises until it moves to the gym in week ${C.kettlebellAtGymFrom}.</p>
     <h2>Backup</h2><p>Your log lives only on this phone. ${last}</p>
@@ -189,18 +190,78 @@ function moreTab() {
       <div class="btns">${btn('restore', '', 'Replace', 'btn small')}${btn('cancel', '', 'Cancel', 'btn second small')}</div></div>` : ''}`;
 }
 
+const bar = (share) => `<div class="bar" aria-hidden="true"><i style="width:${Math.min(100, share * 100)}%"></i></div>`;
+function newsPanel() {
+  const n = ui.news;
+  if (!n) return '';
+  const at = C.journey[n.level - 1];
+  return `<div class="news" role="status">${n.level ? `<h2>Level ${n.level}!</h2><p>New gear: <strong>${at.gear}</strong></p><p>New area: <strong>${at.area}</strong></p>` : ''}
+    ${n.chests.map((c) => `<div class="loot">${chest(56, true)}<p>${c.name} opened: <strong>${esc(reward(c))}</strong></p></div>`).join('')}
+    ${n.growth.map((g) => `<p>${g.stat} grew: <strong>${g.name}</strong></p>`).join('')}
+    ${btn('tab', 'today', "Back to today's quest", 'btn')}</div>`;
+}
 function heroTab() {
   const xp = L.totalXp(logs());
   const lv = L.levelOf(xp);
   const pts = L.statPoints(logs());
+  const stages = L.growthStages(logs());
   const resting = L.atInn(logs(), today());
-  const bar = (share) => `<div class="bar" aria-hidden="true"><i style="width:${Math.min(100, share * 100)}%"></i></div>`;
-  return `<section class="portrait"><div class="${ui.cheer ? 'cheer' : resting ? '' : 'idle'}">${hero(160, { resting })}</div></section>
-    ${ui.levelled ? `<div style="margin-top:14px">${btn('tab', 'today', "Back to today's quest", 'btn second')}</div>` : ''}<h2>Level ${lv.level}</h2>${bar(lv.share)}
-    <p>${lv.next === null ? `${xp} XP. Top level reached.` : `${lv.toGo} XP to level ${lv.level + 1}`}${resting ? '. Resting at the inn for now.' : ''}</p>
-    <h2>Stats</h2><ul class="stats">${Object.entries(C.statGoals).map(([s, goal]) => `<li><div><strong>${s}</strong><span>${pts[s]} of ${goal}</span></div>${bar(pts[s] / goal)}
-      <small>${Object.values(C.quests).filter((q) => q.stat === s).map((q) => q.name).join(', ')}</small></li>`).join('')}</ul>
-    <h2>Levels</h2><ul class="week">${C.levels.map((n, i) => `<li><span class="q">Level ${i + 1}</span><span class="st ${xp >= n ? 'ok' : ''}">${xp >= n ? 'Reached' : `${n} XP`}</span></li>`).join('')}</ul>`;
+  const here = C.journey[lv.level - 1];
+  return `<button type="button" class="portrait" data-act="swing" data-arg="" aria-label="${resting ? 'Your hero is asleep' : 'Swing your weapon'}">${scene(lv.level, { camp: false })}<span class="${ui.cheer ? 'cheer swing' : resting ? '' : 'idle'}">${hero_(7, { resting })}</span></button>
+    ${newsPanel()}
+    <h2>Level ${lv.level}: ${here.area}</h2>${bar(lv.share)}
+    <p>${lv.next === null ? `${xp} XP. You reached the summit.` : `${lv.toGo} XP to ${C.journey[lv.level].area}`}${resting ? '. Resting at the inn for now.' : ''}</p>
+    ${resting ? '' : '<p class="hint">Tap your hero to swing.</p>'}
+    <h2>Real loot</h2><ul class="stats">${C.chests.map((c) => {
+      const open = L.chestOpen(c, logs());
+      return `<li><div class="loot">${chest(56, open)}<div><strong>${esc(reward(c))}</strong><small>${c.name}. ${open ? 'Open! Go and claim it.' : `Opens at ${c.xp} XP, ${c.xp - xp} to go.`}</small></div>
+        ${btn('reward', c.id, ui.reward === c.id ? 'Close' : 'Edit', 'btn second small', `aria-label="${ui.reward === c.id ? 'Close' : 'Edit'} reward for ${c.name}"`)}</div>
+        ${ui.reward === c.id ? `<form class="edit" data-form="reward" data-arg="${c.id}"><label class="wide">Reward<input type="text" name="reward" maxlength="60" value="${esc(reward(c))}"></label><button class="btn small">Save</button></form>` : ''}</li>`;
+    }).join('')}</ul>
+    <h2>Stats</h2><ul class="stats">${Object.entries(C.statGoals).map(([s, goal]) => {
+      const n = stages[s];
+      return `<li><div class="between"><strong>${s}</strong><span>${pts[s]} of ${goal}</span></div>${bar(pts[s] / goal)}
+      <small>From ${Object.values(C.quests).filter((q) => q.stat === s).map((q) => q.name).join(', ')}. ${n < 3 ? `Next change at ${L.growthPoints(s)[n]}: ${C.growth[s][n].toLowerCase()}.` : `Fully grown: ${C.growth[s][2].toLowerCase()}.`}</small></li>`;
+    }).join('')}</ul>
+    <h2>Map</h2><ol class="map">${C.journey.map((j, i) => {
+      const got = xp >= C.levels[i];
+      return `<li class="${got ? '' : 'locked'}" ${i + 1 === lv.level ? 'aria-current="step"' : ''}>${scene(i + 1, { camp: false })}<div><strong>${i + 1}. ${j.area}</strong><span>${got ? j.gear : `${j.gear}, at ${C.levels[i]} XP`}</span></div></li>`;
+    }).join('')}</ol>`;
+}
+
+const shown = (n) => String(Math.round(n * 100) / 100).replace('-', '−');
+// One small chart per measurement, because each has its own unit. Every point carries its value.
+function trend(m, data) {
+  const pts = C.bossWeeks.map((w, i) => ({ w, x: 48 + i * 122, v: data[w]?.[m.id] })).filter((p) => p.v !== undefined);
+  if (!pts.length) return '';
+  const lo = Math.min(...pts.map((p) => p.v));
+  const hi = Math.max(...pts.map((p) => p.v));
+  const y = (v) => (hi === lo ? 48 : 64 - ((v - lo) / (hi - lo)) * 32);
+  const last = pts.at(-1);
+  const c = last.w ? L.compare(m, data[0]?.[m.id], last.v) : null;
+  const verdict = !c ? (last.w ? 'No week 0 value' : 'Starting point') : c.verdict === 'same' ? 'No change' : `${c.diff > 0 ? '+' : ''}${shown(c.diff)} ${m.unit}, ${c.verdict === 'better' ? 'improved' : 'not improved'}`;
+  return `<li><div class="between"><strong>${m.name}</strong><span class="${c?.verdict === 'better' ? 'good' : ''}">${verdict}</span></div>
+    <svg class="trend" viewBox="0 0 340 100" role="img" aria-label="${m.name}: ${pts.map((p) => `week ${p.w}, ${shown(p.v)} ${m.unit}`).join('; ')}">
+    <line x1="10" x2="330" y1="78" y2="78" class="axis"/>${C.bossWeeks.map((w, i) => `<text x="${48 + i * 122}" y="95" class="wk">Week ${w}</text>`).join('')}
+    <polyline points="${pts.map((p) => `${p.x},${y(p.v)}`).join(' ')}"/>${pts.map((p) => `<circle cx="${p.x}" cy="${y(p.v)}" r="5"/><text x="${p.x}" y="${y(p.v) - 12}">${shown(p.v)} ${m.unit}</text>`).join('')}</svg></li>`;
+}
+function bossTab() {
+  const day = today();
+  const data = measures();
+  const open = C.bossWeeks.filter((w) => L.roundOpen(w, day));
+  const round = open.includes(ui.round) ? ui.round : open.at(-1);
+  const m = data[round] || {};
+  const later = C.bossWeeks.filter((w) => w && Object.keys(data[w] || {}).length).at(-1);
+  const results = later === undefined ? [] : C.measures.map((x) => L.compare(x, data[0]?.[x.id], data[later][x.id])).filter(Boolean);
+  const hits = results.filter((r) => r.verdict === 'better').length;
+  return `<h2>Boss fight</h2><div class="loot">${boss(84)}<div>${results.length
+    ? `<strong>Week ${later}: ${hits} of ${results.length} hits landed</strong><small>Each measurement that improved since week 0 is a hit on the Frost Golem.</small>`
+    : '<strong>The Frost Golem</strong><small>Three rounds, at weeks 0, 6 and 12. Each measurement that improves on week 0 lands a hit.</small>'}</div></div>
+    <div class="feel rounds" role="group" aria-label="Round">${C.bossWeeks.map((w) => btn('round', w, open.includes(w) ? `Week ${w}` : `Week ${w}<small>${fmt(L.addDays(C.season.start, (w - 1) * 7), { month: 'short', day: 'numeric' })}</small>`, '', `aria-pressed="${w === round}" ${open.includes(w) ? '' : 'disabled'}`)).join('')}</div>
+    <form data-form="measure" data-arg="${round}">${C.measures.map((x) => `<div class="field"><label for="m-${x.id}">${x.name}${x.note ? `<small>${x.note}</small>` : ''}</label><span><input type="text" inputmode="${x.signed ? 'text' : 'decimal'}" autocomplete="off" id="m-${x.id}" name="${x.id}" value="${m[x.id] ?? ''}"> ${x.unit}</span></div>`).join('')}
+    <p class="error" role="alert" id="measure-error"></p><button class="btn">Save week ${round}</button></form>
+    <p class="hint">Fill in what you have and come back for the rest. If a test hurts, skip it.</p>
+    ${C.measures.some((x) => C.bossWeeks.some((w) => data[w]?.[x.id] !== undefined)) ? `<h2>Change since week 0</h2><ul class="stats">${C.measures.map((x) => trend(x, data)).join('')}</ul>` : ''}`;
 }
 
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -215,17 +276,20 @@ function render() {
   const week = Math.min(L.weekOf(day), C.season.weeks);
   const act = L.actOf(week);
   const wait = L.num(C.season.start) - L.num(L.localDay());
-  $('#app').innerHTML = `<header class="top"><div class="row"><div><h1>Week ${week}</h1><p>Act ${act.number}: ${act.name}</p><p>${fmt(day, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
-      <div class="xp"><b>${L.totalXp(logs())}</b><span>${practising() ? 'practice XP' : 'XP'}</span><span class="lv">Level ${L.levelOf(L.totalXp(logs())).level}</span></div></div>${scene(phase === 'on' && L.atInn(logs(), day))}</header>
+  const innNow = phase === 'on' && L.atInn(logs(), day);
+  const round = C.bossWeeks.find((w) => (w === 0 ? week <= 1 : w === week) && phase !== 'after' && !Object.keys(measures()[w] || {}).length);
+  $('#app').innerHTML = `<header class="top" style="background:${areaSky(level())}"><div class="row"><div><h1>Week ${week}</h1><p>Act ${act.number}: ${act.name}</p><p>${fmt(day, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
+      <div class="xp"><b>${L.totalXp(logs())}</b><span>${practising() ? 'practice XP' : 'XP'}</span><span class="lv">Level ${L.levelOf(L.totalXp(logs())).level}</span></div></div>${scene(level(), { resting: innNow, who: hero_(1, { x: 113, y: 37 }) })}</header>
     <main>
     ${ui.update ? `<div class="note"><strong>An update is ready.</strong>Your progress stays.<br>${btn('update', '', 'Refresh now', 'btn second small')}</div>` : ''}
     ${isPhone && !standalone() ? '<div class="note inn"><strong>Add this to your Home Screen first.</strong>Tap Share, then Add to Home Screen, and log from that icon. Anything logged in the browser may not carry over.</div>' : ''}
-    ${practising() ? `<div class="practice"><p><strong>Practice mode.</strong> The campaign starts in ${wait} day${wait === 1 ? '' : 's'}. Try anything: practice quests and ratings clear on ${fmt(C.season.start)}. Weights you type in and measurements are kept.</p>
-      <div class="days">${btn('day', '-1', '◀', '', `aria-label="Previous day" ${day <= C.season.start ? 'disabled' : ''}`)}<strong>${fmt(day)}</strong>${btn('day', '1', '▶', '', `aria-label="Next day" ${day >= L.seasonEnd ? 'disabled' : ''}`)}</div></div>` : ''}
+    ${practising() ? `<div class="practice"><p><strong>Practice mode.</strong> The campaign starts in ${wait} day${wait === 1 ? '' : 's'}. Try anything: practice quests, ratings and later boss rounds clear on ${fmt(C.season.start)}. Weights, rewards and week 0 measurements are kept.</p>
+      <div class="days">${btn('day', '-1', '◀', '', `aria-label="Previous day" ${day <= C.season.start ? 'disabled' : ''}`)}<strong>${fmt(day)}</strong>${btn('day', '1', '▶', '', `aria-label="Next day" ${day >= L.seasonEnd ? 'disabled' : ''}`)}</div>
+      <div class="btns">${btn('play', '', 'Play a perfect week', 'btn second small', day >= L.seasonEnd ? 'disabled' : '')}${btn('wipe', '', 'Clear practice', 'btn second small')}</div></div>` : ''}
     ${backupDue() && ui.tab !== 'more' ? `<div class="note"><strong>Time for a backup.</strong>Your log lives only on this phone.<br>${btn('backup', '', 'Save a backup', 'btn second small')}</div>` : ''}
-    ${ui.tab === 'today' && !Object.keys(state.measures[0] || {}).length && week <= 1 ? `<div class="note"><strong>Record your week 0 measurements.</strong>Do it before your first quest so you can see the change later.<br>${btn('tab', 'more', 'Open the form', 'btn second small')}</div>` : ''}
-    ${{ today: todayTab, week: weekTab, hero: heroTab, more: moreTab }[ui.tab]()}</main>
-    <nav aria-label="Main"><div>${[['today', 'Today'], ['week', 'Week'], ['hero', 'Hero'], ['more', 'More']].map(([k, n]) => btn('tab', k, n, 'tab', ui.tab === k ? 'aria-current="page"' : '')).join('')}</div></nav>`;
+    ${ui.tab === 'today' && round !== undefined ? `<div class="note"><strong>${round ? `Boss fight this week: round ${round}.` : 'Record your week 0 measurements.'}</strong>${round ? 'Repeat the same tests and see what changed.' : 'Do it before your first quest so you can see the change later.'}<br>${btn('tab', 'boss', 'Open the form', 'btn second small')}</div>` : ''}
+    ${{ today: todayTab, week: weekTab, hero: heroTab, boss: bossTab, more: moreTab }[ui.tab]()}</main>
+    <nav aria-label="Main"><div>${[['today', 'Today'], ['week', 'Week'], ['hero', 'Hero'], ['boss', 'Boss'], ['more', 'More']].map(([k, n]) => btn('tab', k, n, 'tab', ui.tab === k ? 'aria-current="page"' : '')).join('')}</div></nav>`;
   if (active) [...document.querySelectorAll('[data-act]')].find((b) => b.dataset.act === active[0] && b.dataset.arg === active[1])?.focus({ preventScroll: true });
 }
 
@@ -255,8 +319,28 @@ const readNum = (v, whole, signed) => {
 };
 
 const actions = {
-  tab(k) { ui.tab = k; ui.edit = ui.pick = null; ui.levelled = false; ui.error = ''; render(); scrollTo(0, 0); },
+  tab(k) { ui.tab = k; ui.edit = ui.pick = ui.news = ui.reward = ui.round = null; ui.error = ''; render(); scrollTo(0, 0); },
   day(n) { ui.practiceDay = L.addDays(ui.practiceDay, +n); ui.open.clear(); ui.pick = ui.edit = null; render(); },
+  play() {
+    const from = ui.practiceDay;
+    if (setLogs(L.playWeek(logs(), from, Date.now()))) toast('Week played');
+    const to = L.addDays(from, 7);
+    ui.practiceDay = to > L.seasonEnd ? L.seasonEnd : to;
+    ui.open.clear(); ui.pick = ui.edit = ui.news = null; render();
+  },
+  wipe() {
+    if (save({ ...state, practice: [], practiceMeasures: {} })) toast('Practice cleared');
+    ui.practiceDay = PRACTICE_DAY; ui.open.clear(); ui.pick = ui.edit = ui.news = null; render();
+  },
+  swing() {
+    const s = $('.portrait span');
+    if (L.atInn(logs(), today())) return;
+    s.classList.remove('swing');
+    void s.offsetWidth;
+    s.classList.add('swing');
+  },
+  reward(id) { ui.reward = ui.reward === id ? null : id; render(); $('[data-form=reward] input')?.focus(); },
+  round(w) { ui.round = +w; render(); },
   done: (q) => complete(q, false),
   short: (q) => complete(q, true),
   undo(id) { if (setLogs(logs().filter((l) => l.id !== id))) toast('Undone'); render(); },
@@ -287,18 +371,20 @@ const actions = {
   update() { ui.update.postMessage('update'); },
 };
 function complete(q, short) {
-  const before = L.totalXp(logs());
+  const before = logs();
   const next = L.addLog(logs(), q, today(), short, Date.now());
   if (next === logs()) return render();
   if (setLogs(next)) {
-    const got = L.totalXp(next) - before;
-    const level = L.levelOf(before + got).level;
-    if (level > L.levelOf(before).level) {
-      toast(`+${got} XP. Level up! You are now level ${level}.`);
-      ui.cheer = ui.levelled = true;
+    const got = L.totalXp(next) - L.totalXp(before);
+    const g = L.gains(before, next);
+    const name = C.quests[q].name;
+    if (g.level || g.chests.length) {
+      toast(`+${got} XP. Level up!`);
+      ui.news = g;
+      ui.cheer = true;
       ui.tab = 'hero';
-      setTimeout(() => { ui.cheer = false; if (ui.tab === 'hero') render(); }, 1600);
-    } else toast(got ? `${C.quests[q].name} done. +${got} XP` : `${C.quests[q].name} done`);
+      setTimeout(() => { ui.cheer = false; $('.portrait span')?.classList.remove('cheer'); }, 1700);
+    } else toast((got ? `${name} done. +${got} XP` : `${name} done`) + g.growth.map((x) => `. New: ${x.name.toLowerCase()}`).join(''));
     ui.open.delete(q);
   }
   render();
@@ -330,6 +416,11 @@ document.addEventListener('submit', (e) => {
     const last = Math.max(0, ...logs().map((l) => l.at), ...state.edits.map((x) => x.at));
     if (save({ ...state, edits: [...state.edits, { ex: ex.id, weight, reps, at: Math.max(Date.now(), last + 1) }] })) { ui.edit = null; toast('Saved'); }
     render();
+  } else if (f.dataset.form === 'reward') {
+    const text = data.get('reward').trim();
+    if (!text) { toast('Type a reward first.', true); return; }
+    if (save({ ...state, rewards: { ...state.rewards, [f.dataset.arg]: text } })) { ui.reward = null; toast('Reward saved'); }
+    render();
   } else {
     const m = {};
     for (const x of C.measures) {
@@ -339,7 +430,9 @@ document.addEventListener('submit', (e) => {
       if (n === null) { $('#measure-error').textContent = `${x.name} needs to be a number.`; $(`#m-${x.id}`).focus(); return; }
       m[x.id] = n;
     }
-    if (save({ ...state, measures: { ...state.measures, 0: m } })) toast('Measurements saved');
+    const w = +f.dataset.arg;
+    const key = practising() && w ? 'practiceMeasures' : 'measures';
+    if (save({ ...state, [key]: { ...state[key], [w]: m } })) toast('Measurements saved');
     render();
   }
 });
@@ -351,12 +444,13 @@ document.addEventListener('change', async (e) => {
   render();
 });
 
-const checkDay = () => { if (!document.hidden && L.localDay() !== shownDay) render(); };
+const checkDay = () => { if (!document.hidden && L.localDay() !== shownDay) { endPractice(); render(); } };
 document.addEventListener('visibilitychange', checkDay);
 setInterval(checkDay, 30000);
 addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
 
-if (!practising() && state.practice.length) save({ ...state, practice: [] });
+const endPractice = () => { if (!practising() && (state.practice.length || Object.keys(state.practiceMeasures).length)) save({ ...state, practice: [], practiceMeasures: {} }); };
+endPractice();
 render();
 navigator.storage?.persist?.();
 
@@ -365,7 +459,7 @@ if ('serviceWorker' in navigator) {
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) { reloading = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-    const offer = (w) => { if (w && navigator.serviceWorker.controller) { ui.update = w; if (!ui.edit && ui.tab !== 'more') render(); } };
+    const offer = (w) => { if (w && navigator.serviceWorker.controller) { ui.update = w; if (!ui.edit && !ui.news && ui.tab !== 'more' && ui.tab !== 'boss') render(); } };
     offer(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

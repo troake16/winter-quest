@@ -144,3 +144,49 @@ test('Strokes Gained may be negative, other measurements may not', () => {
   const r = L.cleanState({ ...L.emptyState(), measures: { 0: { approachSg: -0.35, waist: -3, carry: '5' } } });
   assert.deepEqual(r.measures, { 0: { approachSg: -0.35 } });
 });
+test('gear, areas and growth names line up with levels and stats', () => {
+  assert.equal(C.journey.length, C.levels.length);
+  assert.deepEqual(Object.keys(C.growth), Object.keys(C.statGoals));
+  for (const g of Object.values(C.growth)) assert.equal(g.length, C.growthAt.length);
+});
+test('a perfect practice season grows everything and opens every chest', () => {
+  let s = [];
+  for (let w = 0; w < 12; w++) s = L.playWeek(s, L.addDays(C.season.start, w * 7), 1);
+  assert.equal(L.totalXp(s), 468);
+  assert.deepEqual(Object.values(L.growthStages(s)), [3, 3, 3, 3, 3]);
+  assert.ok(C.chests.every((c) => L.chestOpen(c, s)));
+  assert.equal(L.playWeek(s, C.season.start, 1).length, s.length);
+});
+test('gains report levels, chests and growth once, and undo closes a chest again', () => {
+  let s = [], seen = [], levels = [], grown = 0;
+  for (let i = 0; i < 84; i++) {
+    const d = L.addDays(C.season.start, i), q = L.scheduleFor(L.weekOf(d))[L.weekday(d)];
+    if (!q) continue;
+    const n = log(s, q, d), g = L.gains(s, n);
+    seen.push(...g.chests.map((c) => c.id)); if (g.level) levels.push(g.level); grown += g.growth.length;
+    if (g.chests.length) assert.equal(L.chestOpen(g.chests[0], s), false);
+    s = n;
+  }
+  assert.deepEqual(seen, ['act1', 'act2', 'finale']);
+  assert.deepEqual(levels, [2, 3, 4, 5, 6, 7, 8]);
+  assert.ok(grown >= 12);
+  assert.deepEqual(L.gains(s, s.slice(1)), { level: 0, chests: [], growth: [] });
+});
+test('boss rounds open on time and know which way is better', () => {
+  assert.equal(L.roundOpen(0, '2026-12-29'), true);
+  assert.equal(L.roundOpen(6, '2027-02-07'), false);
+  assert.equal(L.roundOpen(6, '2027-02-08'), true);
+  assert.equal(L.roundOpen(12, '2027-04-02'), true);
+  const m = (id) => C.measures.find((x) => x.id === id);
+  assert.deepEqual(L.compare(m('waist'), 35, 34), { diff: -1, verdict: 'better' });
+  assert.deepEqual(L.compare(m('approachSg'), -0.4, -0.1), { diff: 0.3, verdict: 'better' });
+  assert.equal(L.compare(m('pushups'), 20, 20).verdict, 'same');
+  assert.equal(L.compare(m('pushups'), undefined, 20), null);
+});
+test('rewards and practice rounds survive a backup; old saves still load', () => {
+  const s = { ...L.emptyState(), rewards: { act1: 'Spa <day>' }, practiceMeasures: { 6: { waist: 33 } } };
+  assert.deepEqual(L.cleanState(JSON.parse(JSON.stringify(s))), s);
+  assert.deepEqual(L.cleanState({ ...s, rewards: { act1: 5, nope: 'x' } }).rewards, {});
+  const { rewards, practiceMeasures, ...old } = L.emptyState();
+  assert.deepEqual(L.cleanState(old), L.emptyState());
+});

@@ -50,6 +50,39 @@ export function statPoints(logs) {
   for (const l of logs) out[C.quests[l.quest].stat] += xp.get(l.id);
   return out;
 }
+// 0 to 3 for each stat: how far the hero has visibly grown.
+export const growthPoints = (stat) => C.growthAt.map((share) => Math.ceil(C.statGoals[stat] * share));
+export const growthStages = (logs) =>
+  Object.fromEntries(Object.entries(statPoints(logs)).map(([s, n]) => [s, growthPoints(s).filter((p) => n >= p).length]));
+export const chestOpen = (chest, logs) => totalXp(logs) >= chest.xp;
+// Everything that became new between two versions of the log.
+export function gains(before, after) {
+  const [a, b] = [levelOf(totalXp(before)).level, levelOf(totalXp(after)).level];
+  const [g, h] = [growthStages(before), growthStages(after)];
+  return {
+    level: b > a ? b : 0,
+    chests: C.chests.filter((c) => !chestOpen(c, before) && chestOpen(c, after)),
+    growth: Object.keys(h).filter((s) => h[s] > g[s]).map((s) => ({ stat: s, name: C.growth[s][h[s] - 1] })),
+  };
+}
+// Practice only: completes the planned quests, plus one meditation, for seven days from `day`.
+export function playWeek(logs, day, at) {
+  let out = logs;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(day, i);
+    if (phase(d) !== 'on') break;
+    const q = scheduleFor(weekOf(d))[weekday(d)];
+    if (q) out = addLog(out, q, d, false, at);
+    if (weekday(d) === 5) out = addLog(out, 'meditation', d, false, at);
+  }
+  return out;
+}
+export const roundOpen = (round, day) => round === 0 || (day >= C.season.start && weekOf(day) >= round);
+export function compare(measure, from, to) {
+  if (from === undefined || to === undefined) return null;
+  const diff = Math.round((to - from) * 100) / 100;
+  return { diff, verdict: diff === 0 ? 'same' : diff > 0 === (measure.better === 'up') ? 'better' : 'worse' };
+}
 export const sideCount = (logs, w) => weekLogs(logs, w).filter((l) => !isMain(l.quest)).length;
 
 // The log that currently marks this quest done: this week for mains and weekly quests, today for the rest.
@@ -131,7 +164,7 @@ export function target(ex, logs, edits, before = Infinity) {
 
 const DAY_RE = /^\d{4}-\d\d-\d\d$/;
 const okNum = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-export const emptyState = () => ({ app: 'winter-quest', v: 1, logs: [], practice: [], edits: [], measures: {}, kettlebell: false, lastBackup: 0 });
+export const emptyState = () => ({ app: 'winter-quest', v: 1, logs: [], practice: [], edits: [], measures: {}, practiceMeasures: {}, rewards: {}, kettlebell: false, lastBackup: 0 });
 
 // Reads saved data or a backup file. Returns null if it isn't ours; drops any entry that doesn't make sense.
 export function cleanState(raw) {
@@ -152,10 +185,14 @@ export function cleanState(raw) {
   s.edits = list(raw.edits)
     .filter((e) => allExercises.some((x) => x.id === e.ex) && okNum(e.weight) && okNum(e.reps) && okNum(e.at))
     .map(({ ex, weight, reps, at }) => ({ ex, weight, reps, at }));
-  for (const w of [0, 6, 12]) {
-    const m = raw.measures?.[w];
+  for (const c of C.chests) {
+    const r = raw.rewards?.[c.id];
+    if (typeof r === 'string' && r.trim()) s.rewards[c.id] = r.trim().slice(0, 60);
+  }
+  for (const key of ['measures', 'practiceMeasures']) for (const w of C.bossWeeks) {
+    const m = raw[key]?.[w];
     if (!m || typeof m !== 'object') continue;
-    s.measures[w] = Object.fromEntries(C.measures.filter((x) => okNum(x.signed ? Math.abs(m[x.id]) : m[x.id]) && typeof m[x.id] === 'number').map((x) => [x.id, m[x.id]]));
+    s[key][w] = Object.fromEntries(C.measures.filter((x) => okNum(x.signed ? Math.abs(m[x.id]) : m[x.id]) && typeof m[x.id] === 'number').map((x) => [x.id, m[x.id]]));
   }
   s.kettlebell = raw.kettlebell === true;
   s.lastBackup = okNum(raw.lastBackup) ? raw.lastBackup : 0;
