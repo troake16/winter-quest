@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CONFIG as C } from '../config.js';
+import * as L from '../logic.js';
+
+let clock = 1;
+const log = (logs, q, day, short) => L.addLog(logs, q, day, short, clock++);
+const ex = (id) => L.allExercises.find((e) => e.id === id);
+const rate = (logs, id, f) => logs.map((l, i) => (i === logs.length - 1 ? { ...l, feel: { [id]: f } } : l));
+
+test('season dates', () => {
+  assert.equal(new Date(C.season.start + 'T00:00:00Z').getUTCDay(), 1);
+  assert.equal(L.seasonEnd, '2027-03-28');
+  assert.equal(L.weekOf('2027-01-10'), 1);
+  assert.equal(L.weekOf('2027-01-25'), 4);
+  assert.equal(L.weekOf('2027-03-15'), 11); // the day after US clocks change
+  assert.equal(L.scheduleFor(3)[0], 'A');
+  assert.deepEqual(L.scheduleFor(4).slice(0, 5), ['topgolf', 'A', 'B', 'walk', 'C']);
+  assert.equal(L.actOf(4).name, 'Rebuild');
+  assert.equal(L.actOf(5).name, 'Level up');
+  assert.equal(L.actOf(9).name, 'Unleash');
+});
+test('a perfect season is 468 XP', () => {
+  let s = [];
+  for (let i = 0; i < 84; i++) {
+    const d = L.addDays(C.season.start, i);
+    const q = L.scheduleFor(L.weekOf(d))[L.weekday(d)];
+    if (q) s = log(s, q, d);
+    s = log(s, 'meditation', d);
+  }
+  assert.equal(L.totalXp(s), 468);
+});
+test('main quests count once a week, short is half, undo refunds exactly', () => {
+  let s = log([], 'A', '2027-01-04', true);
+  assert.equal(L.totalXp(s), 5);
+  assert.equal(log(s, 'A', '2027-01-06'), s);
+  s = log(s, 'A', '2027-01-11');
+  assert.equal(L.totalXp(s), 15);
+  assert.equal(L.totalXp(s.slice(1)), 10);
+});
+test('only three side quests earn XP and undo frees a slot', () => {
+  let s = [];
+  for (const d of ['04', '05', '06', '07']) s = log(s, 'meditation', `2027-01-${d}`);
+  assert.equal(log(s, 'meditation', '2027-01-07'), s);
+  assert.equal(L.totalXp(s), 9);
+  assert.equal(L.totalXp(s.slice(1)), 9);
+  assert.equal(L.totalXp(s.slice(2)), 6);
+});
+test('TopGolf opens in week 4; nothing logs outside the season', () => {
+  assert.equal(L.canLog([], 'topgolf', '2027-01-18'), false);
+  assert.equal(L.canLog([], 'topgolf', '2027-01-25'), true);
+  assert.equal(L.canLog([], 'A', '2027-01-03'), false);
+  assert.equal(L.canLog([], 'A', '2027-03-29'), false);
+});
+test('inn: rests after a miss, wakes on catch-up, no XP lost', () => {
+  assert.equal(L.atInn([], '2027-01-04'), false);
+  assert.equal(L.atInn([], '2027-01-05'), true);
+  assert.deepEqual(L.nextMain([], '2027-01-05'), { quest: 'A', when: 'catchup' });
+  assert.equal(L.nextMain([], '2027-01-06').quest, 'B');
+  let s = log([], 'A', '2027-01-05');
+  assert.equal(L.atInn(s, '2027-01-05'), false);
+  assert.equal(L.nextMain(s, '2027-01-05').day, '2027-01-06');
+  // C missed: still resting on Monday until the next main quest is done.
+  s = log(s, 'B', '2027-01-06');
+  assert.equal(L.atInn(s, '2027-01-11'), true);
+  s = log(s, 'A', '2027-01-11');
+  assert.equal(L.atInn(s, '2027-01-11'), false);
+  assert.equal(L.nextMain([], '2027-03-28').quest, 'A'); // last Sunday: catch-up still offered
+});
+test('ratings move reps then weight, both ways, and undo reverses them', () => {
+  const g = ex('goblet-squat');
+  let s = [];
+  const go = (w, f) => { s = rate(log(s, 'A', L.addDays(C.season.start, (w - 1) * 7)), g.id, f); return L.target(g, s, []); };
+  assert.deepEqual(go(1, 'easy'), { weight: 25, reps: 10 });
+  assert.deepEqual(go(2, 'easy'), { weight: 25, reps: 12 });
+  assert.deepEqual(go(3, 'easy'), { weight: 30, reps: 8 });
+  assert.deepEqual(go(4, 'right'), { weight: 30, reps: 8 });
+  assert.deepEqual(go(5, 'hard'), { weight: 25, reps: 8 });
+  assert.deepEqual(L.target(g, s.slice(0, -1), []), { weight: 30, reps: 8 });
+  const xp = L.totalXp(s);
+  assert.equal(xp, L.totalXp(s.map((l) => ({ ...l, feel: {} }))));
+});
+test('your own weight wins, and ratings continue from it', () => {
+  const g = ex('goblet-squat');
+  const edits = [{ ex: g.id, weight: 40, reps: 12, at: clock++ }];
+  const s = rate(log([], 'A', '2027-01-04'), g.id, 'easy');
+  assert.deepEqual(L.target(g, s, edits), { weight: 45, reps: 8 });
+  assert.equal(L.isGuess(g, [], []), true);
+  assert.equal(L.isGuess(g, [], edits), false);
+});
+test('limits: weight never reaches zero, bodyweight stops at the top, week 8 does not raise', () => {
+  const g = ex('goblet-squat');
+  assert.deepEqual(L.step(g, { weight: 5, reps: 8 }, 'hard'), { weight: 5, reps: 8 });
+  assert.deepEqual(L.step(g, { weight: 3, reps: 8 }, 'hard'), { weight: 3, reps: 8 });
+  assert.equal(L.step(ex('plank'), { weight: 0, reps: 60 }, 'easy').reps, 60);
+  const s = rate(log([], 'A', '2027-02-23'), g.id, 'easy');
+  assert.equal(L.target(g, s, []).reps, 8);
+});
+test('B works without a kettlebell until it moves to the gym', () => {
+  const ids = (w, o) => L.exercisesFor('B', w, o).map((e) => e.id);
+  assert.ok(!ids(1).some((i) => i.startsWith('kb')));
+  assert.ok(ids(1, { kettlebell: true }).includes('kb-swing'));
+  assert.ok(ids(4).includes('kb-swing') && !ids(4).includes('speed-swings') && !ids(4).includes('fast-squat'));
+  for (const q of L.mains) for (const w of [1, 4]) assert.ok(L.exercisesFor(q, w, { short: true }).length >= 2);
+  assert.equal(new Set(L.allExercises.map((e) => e.id)).size, L.allExercises.length);
+});
+test('backups round-trip and junk is dropped', () => {
+  const s = { ...L.emptyState(), logs: rate(log([], 'A', '2027-01-04'), 'goblet-squat', 'easy'), kettlebell: true, measures: { 0: { waist: 34.5 } } };
+  assert.deepEqual(L.cleanState(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(L.cleanState({ hello: 1 }), null);
+  assert.equal(L.cleanState(null), null);
+  const bad = L.cleanState({ ...s, logs: [null, { quest: 'toString', day: '2027-01-04', at: 1 }, { quest: 'A', day: '<img>', at: 1 }, ...s.logs, ...s.logs], edits: [{ ex: 'plank', weight: '<b>', reps: 1, at: 1 }], measures: { 0: { waist: '<b>' } } });
+  assert.equal(bad.logs.length, 1);
+  assert.deepEqual(bad.edits, []);
+  assert.deepEqual(bad.measures, { 0: {} });
+});
